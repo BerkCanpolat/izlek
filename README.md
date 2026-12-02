@@ -16,7 +16,6 @@ Hedef, günlük planlamayı kısa tutarken projenin geçmişini de saklayabilmek
 
 ## Ekran görüntüleri
 
-Redmi Note 8’de örnek projelerle alınan uygulama görüntüleri.
 
 <p align="center">
   <img src="docs/images/izlek-pano.webp" width="350" alt="İzlek görev panosu. Yapılacak, yapılıyor ve biten görevler.">

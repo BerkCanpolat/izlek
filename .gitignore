@@ -1,0 +1,38 @@
+node_modules/
+.expo/
+.codex-attachments/
+dist/
+*.log
+.DS_Store
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/**/build/
+android/.cxx/
+
+# Release builds are distributed as release assets
+output/apk/
+*.apk
+*.aab
+*.idsig
+
+# Private signing material and local configuration
+.izlek-signing/
+*.p12
+*.pfx
+*.jks
+*.keystore
+!android/app/debug.keystore
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Local databases and İzlek backups
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite*
+izlek-yedekler/
+izlek-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.zip

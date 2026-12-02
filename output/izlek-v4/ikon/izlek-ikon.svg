@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <title>İzlek</title>
+  <rect width="108" height="108" rx="27" fill="#F4F4F4"/>
+  <g>
+    <path d="M29.16 75.6 H46.44 V47.52 H75.6" fill="none" stroke="#111111" stroke-width="8.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="75.6" cy="47.52" r="8.1" fill="#111111"/>
+    <circle cx="46.44" cy="27" r="5.184" fill="#111111"/>
+  </g>
+</svg>

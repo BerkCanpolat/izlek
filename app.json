@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "İzlek",
+    "slug": "izlek",
+    "version": "1.0.0",
+    "scheme": "izlek",
+    "orientation": "portrait",
+    "platforms": ["android"],
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E0E0E",
+    "jsEngine": "hermes",
+    "icon": "./assets/icon/launcher-icon-1024.png",
+    "updates": { "enabled": false },
+    "android": {
+      "package": "com.berk.izlek",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/adaptive-foreground.png",
+        "backgroundColor": "#F4F4F4",
+        "monochromeImage": "./assets/icon/adaptive-monochrome.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-splash-screen", { "backgroundColor": "#0E0E0E", "image": "./assets/icon/launcher-icon-1024.png", "imageWidth": 72 }]
+    ]
+  }
+}

@@ -1,20 +1,22 @@
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { createContext, memo, useContext, useMemo } from 'react';
+import { createContext, memo, useContext, useMemo, useState } from 'react';
 import {
   Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
   type ScrollViewProps, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
+import { KeyboardScroll, useKeyboardOverlap, VisibleInput } from './keyboard-scroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg,{ Circle, Path, Rect } from 'react-native-svg';
+import Svg,{ Circle, Path, Rect, SvgXml } from 'react-native-svg';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import glyphs from './icons.json';
+import { technologyArt } from './technology-art';
 import { technologyById } from './technologies';
 import { shortDate, fromDay, type Task, type Status } from './model';
 
 export const C={
   bg:'#0E0E0E',surface:'#181818',raised:'#242424',line:'#303030',ink:'#111111',
   white:'#F4F4F4',soft:'#BDBDBD',dim:'#989898',green:'#9FCEB4',greenBg:'#203129',
-  sky:'#9FB5C7',gray:'#C1C4C7',heat:['#242424','#263D32','#3B614F','#5E977C','#9FCEB4'],
+  danger:'#E1A29E',dangerBg:'#2B1B1C',dangerLine:'#493031',amber:'#DDB083',amberBg:'#35271D',amberLine:'#614735',sky:'#9FB5C7',gray:'#C1C4C7',heat:['#242424','#263D32','#3B614F','#5E977C','#9FCEB4'],
 } as const;
 export type IconName=keyof typeof glyphs;
 type Weight='regular'|'medium'|'semi'|'bold'|'mono';
@@ -74,12 +76,14 @@ export function Logo({size=27}:{size?:number}) {
   </Svg>;
 }
 
-export const Brand=memo(function Brand({id,size=16,color:col=C.white}:{id:string;size?:number;color?:string}){
+export const Brand=memo(function Brand({id,size=16}:{id:string;size?:number}){
   const tech=technologyById.get(id);
   const {unit}=useDesign();
   if(!tech)return null;
+  const artwork=technologyArt[id];
+  if(artwork)return <SvgXml xml={artwork} width={unit(size)} height={unit(size)} accessible={false}/>;
   return <Svg width={unit(size)} height={unit(size)} viewBox="0 0 24 24" accessible={false}>
-    {tech.paths.map((d,i)=><Path key={i} d={d} fill={col} fillRule="evenodd"/>)}
+    {tech.paths.map((d,i)=><Path key={i} d={d} fill={tech.hex} fillRule="evenodd"/>)}
   </Svg>;
 });
 
@@ -101,14 +105,14 @@ export function Txt({children,size=15,weight='regular',col=C.white,style,lines=1
       includeFontPadding:false,color:col},style]}>{children}</Text>;
 }
 
-export function T({x=24,y,w,size=15,weight,col,align='left',children,tracking,lines}:{
+export function T({x=24,y,w,size=15,weight,col,align='left',children,tracking,lines,strike=false}:{
   x?:number;y:number;w?:number;size?:number;weight?:Weight;col?:string;align?:TextStyle['textAlign'];
-  children:ReactNode;tracking?:number;lines?:number;
+  children:ReactNode;tracking?:number;lines?:number;strike?:boolean;
 }){
   const {unit}=useDesign();
   return <Txt size={size} weight={weight} col={col} lines={lines}
     style={{position:'absolute',pointerEvents:'none',left:unit(x),top:unit(y-size*.99),
-      width:w===undefined?undefined:unit(w),textAlign:align,
+      width:w===undefined?undefined:unit(w),textAlign:align,textDecorationLine:strike?'line-through':'none',
       letterSpacing:tracking===undefined?undefined:unit(tracking)}}>{children}</Txt>;
 }
 
@@ -136,14 +140,16 @@ export function I({x,y,name,size=20,col,filled}:{x:number;y:number;name:IconName
   </At>;
 }
 
-export function Hit({x,y,w,h,label,action,children,selected,role='button'}:{
-  x:number;y:number;w:number;h:number;label:string;action:()=>void;children?:ReactNode;
+export function Hit({x,y,w,h,label,action,onLongPress,children,selected,role='button'}:{
+  x:number;y:number;w:number;h:number;label:string;action:()=>void;onLongPress?:()=>void;children?:ReactNode;
   selected?:boolean;role?:'button'|'tab'|'checkbox';
 }){
   const {unit}=useDesign();
   return <Pressable accessibilityRole={role} accessibilityLabel={label}
     accessibilityState={role==='checkbox'?{checked:selected}:{selected}}
-    onPress={action} style={({pressed})=>[
+    accessibilityActions={onLongPress?[{name:'longpress',label:'Seçenekleri aç'}]:undefined}
+    onAccessibilityAction={onLongPress?e=>{if(e.nativeEvent.actionName==='longpress')onLongPress();}:undefined}
+    onPress={action} onLongPress={onLongPress} style={({pressed})=>[
       staticStyles.absolute,{left:unit(x),top:unit(y),width:unit(w),height:unit(h)},pressed&&staticStyles.pressVisible,
     ]}>{children}</Pressable>;
 }
@@ -216,7 +222,7 @@ export function Segments({y,items,active,onChange,x=24,w=352}:{y:number;items:re
   const part=(w-8)/items.length;
   return <>
     <Box x={x} y={y} w={w} h={40} r={9} fill={C.surface}/>
-    {items.map((item,i)=><Hit key={item} x={x+4+i*part} y={y+2} w={part} h={36}
+    {items.map((item,i)=><Hit key={i} x={x+4+i*part} y={y+2} w={part} h={36}
       label={item} role="tab" selected={i===active} action={()=>onChange(i)}>
       {i===active&&<Box x={0} y={2} w={part} h={32} r={6} fill={C.raised} stroke={C.line} border={.65}/>}
       <T x={0} w={part} y={23} align="center" size={13} weight={i===active?'semi':'medium'} col={i===active?C.white:C.soft}>{item}</T>
@@ -224,13 +230,15 @@ export function Segments({y,items,active,onChange,x=24,w=352}:{y:number;items:re
   </>;
 }
 
-export function ChoiceRow({y,items,x=24,w=352,selected,onChange}:{y:number;items:readonly string[];x?:number;w?:number;selected:readonly string[];onChange:(value:string)=>void}){
+export function ChoiceRow({y,items,x=24,w=352,selected,onChange,ids}:{y:number;items:readonly string[];x?:number;w?:number;
+  selected:readonly string[];onChange:(value:string)=>void;ids?:readonly string[];
+}){
   const {unit}=useDesign();
   return <At x={x} y={y} w={w} h={36} style={{flexDirection:'row',gap:unit(6)}}>
-    {items.map(item=>{
-      const on=selected.includes(item);
-      return <Pressable key={item} accessibilityRole="checkbox" accessibilityState={{checked:on}} onPress={()=>onChange(item)}
-        style={({pressed})=>[{height:unit(32),paddingHorizontal:unit(13),borderRadius:unit(16),
+    {items.map((item,i)=>{
+      const value=ids?.[i]??item,on=selected.includes(value);
+      return <Pressable key={value} accessibilityRole="checkbox" accessibilityState={{checked:on}} onPress={()=>onChange(value)}
+        style={({pressed})=>[{height:unit(32),paddingHorizontal:unit(13),borderRadius:unit(16),flexShrink:1,minWidth:0,
           justifyContent:'center',backgroundColor:on?C.white:C.surface,borderColor:C.line,borderWidth:on?0:unit(.75)},
           pressed&&staticStyles.pressVisible]}>
         <Txt size={12} weight="medium" col={on?C.ink:C.soft}>{item}</Txt>
@@ -269,7 +277,7 @@ export function TaskRow({y,task,project,meta,metaColor=C.dim,onOpen,onCheck,divi
       <StateMark x={23} y={25} state={task.status}/>
     </Hit>
     <Hit x={58} y={0} w={318} h={52} label={task.title} action={onOpen}>
-      <T x={0} w={meta?236:300} y={21} size={15} weight="medium">{task.title}</T>
+      <T x={0} w={meta?236:300} y={21} size={15} weight="medium" strike={task.status==='done'} col={task.status==='done'?C.soft:C.white}>{task.title}</T>
       <T x={0} y={40} size={12} col={C.dim} w={276}>{project}</T>
       {meta?<T x={245} y={22} w={73} size={11} col={metaColor} weight="mono" align="right">{meta}</T>
         :<I x={311} y={24} name="right" size={14} col={C.dim}/>}
@@ -278,9 +286,9 @@ export function TaskRow({y,task,project,meta,metaColor=C.dim,onOpen,onCheck,divi
   </At>;
 }
 
-export function Field({x=24,y,w=352,h=49,label,value,onChange,placeholder,multiline,maxLength=240,onPress}:{
+export function Field({x=24,y,w=352,h=49,label,value,onChange,placeholder,multiline,maxLength=240,onPress,literal=false,url=false}:{
   x?:number;y:number;w?:number;h?:number;label:string;value:string;onChange?:(v:string)=>void;
-  placeholder?:string;multiline?:boolean;maxLength?:number;onPress?:()=>void;
+  placeholder?:string;multiline?:boolean;maxLength?:number;onPress?:()=>void;literal?:boolean;url?:boolean;
 }){
   const {unit}=useDesign();
   const style:TextStyle={fontFamily:fonts.medium,fontSize:unit(15),color:C.white,includeFontPadding:false,
@@ -291,8 +299,9 @@ export function Field({x=24,y,w=352,h=49,label,value,onChange,placeholder,multil
     {onPress?<Hit x={x} y={y+10} w={w} h={h} label={label} action={onPress}>
       <T x={13} y={h/2+5} size={15} weight="medium" col={value?C.white:C.dim} w={w-20}>{value||placeholder}</T>
     </Hit>:<At x={x} y={y+10} w={w} h={h}>
-      <TextInput accessibilityLabel={label} allowFontScaling={false} placeholderTextColor={C.dim}
+      <VisibleInput accessibilityLabel={label} allowFontScaling={false} placeholderTextColor={C.dim}
         maxLength={maxLength} placeholder={placeholder} value={value} onChangeText={onChange} multiline={multiline}
+        autoCapitalize={literal||url?'none':undefined} autoCorrect={literal||url?false:undefined} keyboardType={url?'url':undefined}
         cursorColor={C.white} selectionColor="#526858" style={[{flex:1},style]}/>
     </At>}
   </>;
@@ -300,14 +309,14 @@ export function Field({x=24,y,w=352,h=49,label,value,onChange,placeholder,multil
 
 export function InlineInput({ref,style,...props}:TextInputProps&{ref?:Ref<ComponentRef<typeof TextInput>>}){
   const {unit}=useDesign();
-  return <TextInput {...props} ref={ref} allowFontScaling={false} placeholderTextColor={C.dim} cursorColor={C.white}
+  return <VisibleInput {...props} ref={ref} allowFontScaling={false} placeholderTextColor={C.dim} cursorColor={C.white}
     selectionColor="#526858" style={[{fontFamily:fonts.medium,fontSize:unit(15),color:C.white,includeFontPadding:false,padding:0},style]}/>;
 }
 
-export function MenuRow({y,icon,title,sub,trail,onPress}:{y:number;icon:IconName;title:string;sub?:string;trail?:string;onPress:()=>void}){
+export function MenuRow({y,icon,title,sub,trail,onPress,danger=false}:{y:number;icon:IconName;title:string;sub?:string;trail?:string;onPress:()=>void;danger?:boolean}){
   return <Hit x={24} y={y} w={352} h={55} label={title} action={onPress}>
-    <I x={11} y={23} name={icon} size={21} col={C.soft}/>
-    <T x={33} y={21} w={231} size={15} weight="medium">{title}</T>
+    <I x={11} y={23} name={icon} size={21} col={danger?C.danger:C.soft}/>
+    <T x={33} y={21} w={231} size={15} weight="medium" col={danger?C.danger:C.white}>{title}</T>
     {sub&&<T x={33} y={41} size={12} w={240} col={C.dim}>{sub}</T>}
     {trail?<T x={239} w={113} y={23} align="right" size={12} weight="medium" col={C.soft}>{trail}</T>
       :<I x={341} y={22} name="right" col={C.dim} size={16}/>}
@@ -348,38 +357,73 @@ export function Frame({children,nav,goTab,bodyHeight=748,scroll=true,...scrollPr
 } & Pick<ScrollViewProps,'keyboardShouldPersistTaps'>){
   const {unit,bottom}=useDesign();
   return <View style={staticStyles.fill}>
-    {scroll?<ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" {...scrollProps}
+    {scroll?<KeyboardScroll showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" {...scrollProps}
       contentContainerStyle={{minHeight:unit(bodyHeight),paddingBottom:nav?0:bottom}}>
       <View style={{minHeight:unit(bodyHeight),width:'100%'}}>{children}</View>
-    </ScrollView>:<View style={staticStyles.fill}>{children}</View>}
-    {nav&&goTab&&<View style={{height:unit(61)+bottom,backgroundColor:C.bg,
-      borderTopWidth:unit(.8),borderTopColor:C.line}}>
-      {navTabs.map((tab,i)=>{
-        const active=nav===tab.id;
-        return <Hit x={i*100} y={0} w={100} h={61} key={tab.id} label={tab.name} role="tab" selected={active} action={()=>goTab(tab.id)}>
-          {active&&<Box x={39} y={0} w={22} h={2} r={1} fill={C.white}/>}
-          <I x={50} y={23} name={tab.icon} col={active?C.white:C.dim} size={22}/>
-          <T x={0} y={47} w={100} align="center" size={11} weight={active?'semi':'medium'} col={active?C.white:C.soft}>{tab.name}</T>
-        </Hit>;
-      })}
-    </View>}
+    </KeyboardScroll>:<View style={staticStyles.fill}>{children}</View>}
+    {nav&&goTab&&<BottomTabs nav={nav} goTab={goTab}/>}
+  </View>;
+}
+
+export const bottomTabsHeight=61;
+
+export function BottomTabs({nav,goTab}:{nav:RootTab;goTab:NavigateTab}){
+  const {unit,bottom}=useDesign();
+  return <View style={{height:unit(bottomTabsHeight)+bottom,backgroundColor:C.bg,
+    borderTopWidth:unit(.8),borderTopColor:C.line}}>
+    {navTabs.map((tab,i)=>{
+      const active=nav===tab.id;
+      return <Hit x={i*100} y={0} w={100} h={bottomTabsHeight} key={tab.id} label={tab.name} role="tab" selected={active} action={()=>goTab(tab.id)}>
+        {active&&<Box x={39} y={0} w={22} h={2} r={1} fill={C.white}/>}
+        <I x={50} y={23} name={tab.icon} col={active?C.white:C.dim} size={22}/>
+        <T x={0} y={47} w={100} align="center" size={11} weight={active?'semi':'medium'} col={active?C.white:C.soft}>{tab.name}</T>
+      </Hit>;
+    })}
   </View>;
 }
 
 export function Sheet({visible,onClose,height=526,children}:{visible:boolean;onClose:()=>void;height?:number;children:ReactNode}){
-  const {unit,bottom}=useDesign();
   return <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}
     statusBarTranslucent navigationBarTranslucent>
-    <GestureHandlerRootView style={{flex:1,justifyContent:'flex-end'}}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Paneli kapat" onPress={onClose}
-        style={[StyleSheet.absoluteFill,{backgroundColor:'rgba(6,6,6,0.55)'}]}/>
-      <View accessibilityViewIsModal style={{height:unit(height)+bottom,backgroundColor:C.surface,
-        borderTopLeftRadius:unit(22),borderTopRightRadius:unit(22),overflow:'hidden'}}>
-        <Box x={176} y={10} w={48} h={4} r={2} fill="#5B5B5B"/>
-        {children}
-      </View>
-    </GestureHandlerRootView>
+    {visible&&<SheetContents onClose={onClose} height={height}>{children}</SheetContents>}
   </Modal>;
+}
+
+function SheetContents({onClose,height,children}:{onClose:()=>void;height:number;children:ReactNode}){
+  const {unit,bottom}=useDesign();
+  const {top}=useSafeAreaInsets();
+  const {viewport,overlap,measure}=useKeyboardOverlap();
+  const [windowHeight,setWindowHeight]=useState(0);
+  const contentHeight=unit(height)+bottom;
+  const heightLimit=Math.max(unit(100),windowHeight-overlap-top-unit(10));
+
+  return <GestureHandlerRootView style={{flex:1}}>
+    <View ref={viewport} collapsable={false} style={{flex:1,justifyContent:'flex-end'}} onLayout={e=>{
+      setWindowHeight(e.nativeEvent.layout.height);
+      measure();
+    }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Paneli kapat" onPress={onClose}
+        style={[StyleSheet.absoluteFill,{backgroundColor:'rgba(6,6,6,0.38)'}]}/>
+      <View accessibilityViewIsModal style={{height:windowHeight?Math.min(contentHeight,heightLimit):contentHeight,
+        marginBottom:overlap,backgroundColor:C.surface,borderTopLeftRadius:unit(22),borderTopRightRadius:unit(22),overflow:'hidden'}}>
+        <KeyboardScroll avoidOverlap={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <View style={{height:contentHeight}}>
+            <Box x={176} y={10} w={48} h={4} r={2} fill="#5B5B5B"/>
+            {children}
+          </View>
+        </KeyboardScroll>
+      </View>
+    </View>
+  </GestureHandlerRootView>;
+}
+
+export function PushWarning({x,y,tilt=false}:{x:number;y:number;tilt?:boolean}){
+  const {unit}=useDesign();
+  return <At x={x} y={y} w={19} h={19} pointerEvents="none"
+    style={{transform:[{rotate:tilt?'12deg':'0deg'}],borderRadius:unit(5),borderWidth:unit(.7),
+      borderColor:C.amberLine,backgroundColor:C.amberBg}}>
+    <T x={0} y={14} w={19} size={12} weight="bold" align="center" col={C.amber}>!</T>
+  </At>;
 }
 
 export function dueText(t:Task,today:string){

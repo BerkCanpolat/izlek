@@ -9,6 +9,7 @@ import {
   shiftPeriod,todayTasks,PERIODS,type Activity as Entry,type Period,type Project,type Task,
 } from './model';
 import type { Nav } from './navigation';
+import { taskSound } from './native-experience';
 import { act, useData } from './state';
 import {
   Action,At,Box,C,ChoiceRow,InlineInput,Frame,Heading,Hit,I,IconButton,Line,Range,RetainedPanel,Section,Segments,
@@ -287,7 +288,8 @@ export function Activity({nav,initialTab}:{nav:Nav;initialTab?:number}){
   function check(t:Task){
     if(owners.get(t.projectId)?.archivedAt!==null)return;
     const status=t.status==='done'?'todo':'done';
-    void act(()=>setStatus(t.id,status),()=>{
+    void act(()=>setStatus(t.id,status),changed=>{
+      if(changed)taskSound(status==='done'?'done':'move');
       setUndo(status==='done'?t:null);clearTimeout(undoTimer.current);
       if(status==='done')undoTimer.current=setTimeout(()=>setUndo(null),4500);
     });

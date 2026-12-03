@@ -1,16 +1,18 @@
 import { Image, type ImageSource } from 'expo-image';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { archiveProject, starProject } from './db';
+import { archiveProject } from './db';
 import { demoGallery, mediaSource, selectImages, storeMedia, type Picked } from './media';
 import { dayId, days, fullDate, dayMonth, fromDay, monday, measure, periodLabel, shiftPeriod, type Period, type Project } from './model';
 import type { Nav } from './navigation';
+import { useNotice } from './project-notice';
+import { ProjectMenu } from './project-menu';
 import { TechTags } from './projects';
 import { act, useData } from './state';
-import { Action, At, Box, C, Frame, Heading, Hit, I, IconButton, Line, Progress, Range, Section, Segments, Sheet, StateMark, T, Tabs,
+import { Action, At, Box, C, Frame, Heading, Hit, I, IconButton, Line, MenuRow, Progress, Range, Section, Segments, Sheet, StateMark, T, Tabs,
   TaskRow, Top, useDesign } from './ui';
 
 type GalleryItem={source:ImageSource|number;name:string};
@@ -22,7 +24,7 @@ function useGallery(id:string):GalleryItem[]{
 }
 
 export function FinishProject({project,nav}:{project:Project;nav:Nav}){
-  const data=useData(),{unit}=useDesign();
+  const data=useData(),{unit}=useDesign(),notice=useNotice();
   const tasks=data.tasks.filter(t=>t.projectId===project.id);
   const done=tasks.filter(t=>t.status==='done').length;
   const [photos,setPhotos]=useState<Picked[]>([]),[busy,setBusy]=useState(false);
@@ -35,7 +37,7 @@ export function FinishProject({project,nav}:{project:Project;nav:Nav}){
     await act(async()=>{
       for(const photo of photos)await storeMedia(photo,project.id,'gallery');
       await archiveProject(project.id);
-    },()=>nav.goTab('archive'));
+    },()=>{nav.goTab('archive');notice({title:'Proje arşivlendi',detail:project.name});});
     setBusy(false);
   }
   return <Frame nav="projects" goTab={nav.goTab}>
@@ -118,7 +120,7 @@ function ArchivedStats({project}:{project:Project}){
 
 export function ArchiveProject({project,nav}:{project:Project;nav:Nav}){
   const {unit}=useDesign(),data=useData(),gallery=useGallery(project.id);
-  const [tab,setTab]=useState(0),[more,setMore]=useState(false);
+  const [tab,setTab]=useState(0),[more,setMore]=useState<'options'|'delete'|null>(null),[tech,setTech]=useState(false);
   const tasks=data.tasks.filter(t=>t.projectId===project.id).sort((a,b)=>(b.completedAt??0)-(a.completedAt??0));
   const count=tasks.filter(t=>t.status==='done').length;
   const elapsed=project.archivedAt?Math.max(1,Math.round((project.archivedAt-project.createdAt)/86400000)+1):0;
@@ -128,10 +130,12 @@ export function ArchiveProject({project,nav}:{project:Project;nav:Nav}){
   });
   const open=(i:number)=>nav.open('gallery-image',{id:project.id,index:String(i)});
   const panels=Math.max(1,Math.ceil(gallery.length/2));
-  const yUntil=tab===0?Math.max(748,736+(panels>1?(panels-1)*286:0)):tab===1?Math.max(748,283+tasks.length*55):748;
+  const hasGoals=data.milestones.some(m=>m.projectId===project.id);
+  const yUntil=tab===0?Math.max(748,(hasGoals?1042:987)+(panels>1?(panels-1)*286:0)):tab===1?Math.max(748,283+tasks.length*55):748;
   const bottom=panels>1?(panels-1)*286:0;
   return <Frame nav="archive" goTab={nav.goTab} bodyHeight={yUntil}>
-    <Top back={nav.back} right={{icon:'more',label:'Arşiv seçenekleri',action:()=>setMore(true)}}/>
+    <Top back={nav.back} right={{icon:'more',label:'Arşiv seçenekleri',action:()=>setMore('options')}}
+      right2={{icon:'download',label:'README hazırla',action:()=>nav.open('readme',{id:project.id})}}/>
     <Heading title={project.name} y={123} size={40}/>
     <StateMark x={33} y={152} state="done" size={18}/>
     <T x={47} y={156} size={13} weight="semi" col={C.green}>Tamamlandı</T>
@@ -154,7 +158,12 @@ export function ArchiveProject({project,nav}:{project:Project;nav:Nav}){
       <T y={680+bottom} size={24} weight="semi" col={C.green}>{count} / {tasks.length}</T>
       <T x={207} y={655+bottom} size={12} weight="medium" col={C.dim}>Proje süresi</T>
       <T x={207} y={680+bottom} size={24} weight="semi">{elapsed} gün</T>
-      <TechTags ids={project.tech.slice(0,3)} y={697+bottom} overflow={Math.max(0,project.tech.length-3)} onOverflow={()=>setMore(true)}/>
+      <TechTags ids={project.tech.slice(0,3)} y={697+bottom} overflow={Math.max(0,project.tech.length-3)} onOverflow={()=>setTech(true)}/>
+      {hasGoals&&<MenuRow y={746+bottom} icon="target" title="Sürüm hedefleri" onPress={()=>nav.open('milestones',{id:project.id})}/>}
+      <MenuRow y={(hasGoals?801:746)+bottom} icon="note" title="Karar günlüğü" onPress={()=>nav.open('decisions',{id:project.id})}/>
+      <MenuRow y={(hasGoals?856:801)+bottom} icon="download" title="README hazırla" onPress={()=>nav.open('readme',{id:project.id})}/>
+      <MenuRow y={(hasGoals?911:856)+bottom} icon="edit" title="README bilgilerini düzenle" onPress={()=>nav.open('project-docs',{id:project.id})}/>
+      <MenuRow y={(hasGoals?966:911)+bottom} icon="trash" title="Projeyi sil" danger onPress={()=>setMore('delete')}/>
     </>}
     {tab===1&&<>
       <Section title="Tamamlanan görevler" y={256} meta={count+' / '+tasks.length}/>
@@ -163,12 +172,12 @@ export function ArchiveProject({project,nav}:{project:Project;nav:Nav}){
         onOpen={()=>nav.open('task',{id:t.id})} onCheck={()=>nav.open('task',{id:t.id})}/>)}
     </>}
     {tab===2&&<ArchivedStats project={project}/>}
-    <Sheet visible={more} height={275} onClose={()=>setMore(false)}>
-      <Section y={49} title="Arşiv seçenekleri"/>
-      <Action y={66} title={project.starred?'Yıldızı kaldır':'Projiyi yıldızla'} style="secondary" icon="star"
-        onPress={()=>void act(()=>starProject(project),()=>setMore(false))}/>
-      <T y={143} size={17} weight="semi">Teknolojiler</T>
-      <TechTags ids={project.tech.slice(0,8)} y={155}/>
+    {more&&<ProjectMenu project={project} nav={nav} initialMode={more} onClose={()=>setMore(null)} afterDelete={nav.back}/>}
+    <Sheet visible={tech} height={275} onClose={()=>setTech(false)}>
+      <Section y={49} title="Teknolojiler"/>
+      <At x={0} y={67} w={400} h={189}>
+        <ScrollView><TechTags ids={project.tech}/></ScrollView>
+      </At>
     </Sheet>
   </Frame>;
 }

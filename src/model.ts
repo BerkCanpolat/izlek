@@ -1,10 +1,13 @@
 export type Status = 'todo' | 'doing' | 'done';
 export type Priority = 'low' | 'normal' | 'high';
 
+export type BoardLabels = Record<Status,string>;
+export const defaultBoardLabels:BoardLabels={todo:'Yapılacak',doing:'Yapılıyor',done:'Bitti'};
+
 export const STATUSES: ReadonlyArray<{ value: Status; label: string }> = [
-  { value: 'todo', label: 'Yapılacak' },
-  { value: 'doing', label: 'Yapılıyor' },
-  { value: 'done', label: 'Bitti' },
+  { value: 'todo', label: defaultBoardLabels.todo },
+  { value: 'doing', label: defaultBoardLabels.doing },
+  { value: 'done', label: defaultBoardLabels.done },
 ];
 export const PRIORITIES: ReadonlyArray<{ value: Priority; label: string }> = [
   { value: 'low', label: 'Düşük' },
@@ -40,6 +43,7 @@ export type Task = {
   projectId: string;
   title: string;
   note: string;
+  blocker: string;
   status: Status;
   priority: Priority;
   labels: Label[];
@@ -47,13 +51,14 @@ export type Task = {
   createdAt: number;
   completedAt: number | null;
   position: number;
+  githubAt: number | null;
 };
 export type Step = { id: string; taskId: string; title: string; done: number; position: number };
 export type Media = {
   id: string;
   projectId: string;
   taskId: string | null;
-  kind: 'attachment' | 'cover' | 'gallery';
+  kind: 'attachment' | 'cover' | 'gallery' | 'logo';
   name: string;
   file: string;
   mime: string;
@@ -68,18 +73,51 @@ export type Activity = {
   at: number;
 };
 export type Review = { week: string; goal: string; projectId: string | null };
+export type Milestone = { id: string; projectId: string; name: string; taskIds: string[] };
+export type BoardLane = { x: number; y: number; rotation: number };
+export type BoardLayout = Record<Status, BoardLane>;
+export type TemplateTask = Pick<Task,'title'|'note'|'priority'|'labels'> & { steps: string[] };
+export type ProjectTemplate = {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  area: string;
+  tech: string[];
+  tasks: TemplateTask[];
+};
+export const projectPurposes=['Kendimi geliştirmek','Ürünü canlıya almak','Her ikisi'] as const;
+export const projectCategories=['Web','Mobil','Oyun','Masaüstü','Sunucu / API','Veri / Yapay zekâ','Diğer'] as const;
+export type ProjectDocs={
+  purpose:string; category:string; goal:string; audience:string; highlights:string; usage:string;
+  requirements:string; installation:string; repository:string; demo:string;
+};
+export const emptyProjectDocs:ProjectDocs={
+  purpose:'',category:'',goal:'',audience:'',highlights:'',usage:'',requirements:'',installation:'',repository:'',demo:'',
+};
+export type ProjectDecision={id:string;projectId:string;title:string;reason:string;createdAt:number};
+export type TaskIssue={id:string;taskId:string;title:string;problem:string;solution:string;createdAt:number};
+
 export type Data = {
   projects: Project[];
+  projectDocs: Record<string,ProjectDocs>;
+  decisions: ProjectDecision[];
+  issues: TaskIssue[];
   tasks: Task[];
   steps: Step[];
   media: Media[];
   activities: Activity[];
   reviews: Review[];
+  milestones: Milestone[];
+  templates: ProjectTemplate[];
+  boardLayouts: Record<string,BoardLayout>;
+  boardLabels: Record<string,BoardLabels>;
+  nextTasks: Record<string,string>;
   lastBackup: { at: number; bytes: number } | null;
 };
 
 export const emptyData: Data = {
-  projects: [], tasks: [], steps: [], media: [], activities: [], reviews: [], lastBackup: null,
+  projects: [], projectDocs: {}, decisions: [], issues: [], tasks: [], steps: [], media: [], activities: [], reviews: [], milestones: [], templates: [], boardLayouts: {}, boardLabels: {}, nextTasks: {}, lastBackup: null,
 };
 
 export function newId() {
@@ -168,6 +206,11 @@ export function periodLabel(date: Date, period: Period) {
 
 export function todayTasks(tasks: Task[], today: string) {
   return tasks.filter(t=>t.dueOn===today || (t.completedAt!==null && dayId(t.completedAt)===today));
+}
+
+export function overdueTasks(tasks: Task[], today: string) {
+  return tasks.filter(t=>t.status!=='done' && t.dueOn!==null && t.dueOn<today)
+    .sort((a,b)=>a.dueOn!.localeCompare(b.dueOn!));
 }
 
 export function measure(tasks: Task[], date: Date, period: Period, now = new Date()) {

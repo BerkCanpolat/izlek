@@ -2,14 +2,15 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as SQLite from 'expo-sqlite';
-import { Unzip, UnzipInflate, Zip, ZipPassThrough, strToU8 } from 'fflate';
+import { Unzip, UnzipInflate } from 'fflate';
 import { useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { backupPicker } from './backup-picker';
-import { openDb, restoreDatabase, saveBackupInfo } from './db';
+import { databaseVersion, openDb, restoreDatabase, saveBackupInfo } from './db';
 import { mediaFolder, removeLocalFile } from './media';
 import { dayId, formatBytes, fullDate, newId, type Media } from './model';
 import type { Nav } from './navigation';
+import { writeZip } from './zip-files';
 import { act, useData } from './state';
 import { Action, Box, C, Frame, Heading, Hit, I, Line, Section, StateMark, T, Top } from './ui';
 
@@ -39,36 +40,13 @@ async function createBackup(){
   try {
     await SQLite.backupDatabaseAsync({sourceDatabase:await openDb(),destDatabase:snapshot});
     const media=await snapshot.getAllAsync<{file:string}>('SELECT file FROM media');
-    file.create();
-    const handle=await file.open();
-    let chain:Promise<void>=Promise.resolve(),encodingError:Error|null=null;
-    const zip=new Zip((error,bytes)=>{
-      if(error){encodingError=error;return;}
-      if(bytes.length)chain=chain.then(()=>handle.writeBytes(bytes));
-    });
-    try {
-      const meta=new ZipPassThrough(manifestName);
-      zip.add(meta);meta.push(strToU8(JSON.stringify({version:1,createdAt} satisfies BackupManifest)),true);
-      await chain;
-      async function add(name:string,source:File){
-        if(!source.exists)throw new Error('Yedeklenecek bir dosya eksik.');
-        const input=await source.open(), entry=new ZipPassThrough(name);
-        zip.add(entry);
-        try {
-          let left=source.size;
-          while(left>0){
-            const bytes=await input.readBytes(Math.min(chunkSize,left));
-            if(!bytes.length)throw new Error('Yedeklenecek dosya beklenenden kısa.');
-            entry.push(bytes,false);left-=bytes.length;await chain;
-          }
-          entry.push(new Uint8Array(0),true);await chain;
-        } finally { await input.close(); }
-      }
-      await add(databaseName,new File(folder,databaseName));
-      for(const item of media)if(mediaName.test('media/'+item.file))await add('media/'+item.file,new File(mediaFolder,item.file));
-      zip.end();await chain;
-      if(encodingError)throw encodingError;
-    } finally { await handle.close(); }
+    await writeZip(file,[
+      {name:manifestName,source:JSON.stringify({version:1,createdAt} satisfies BackupManifest)},
+      {name:databaseName,source:new File(folder,databaseName)},
+      ...media.filter(item=>mediaName.test('media/'+item.file)).map(item=>({
+        name:'media/'+item.file,source:new File(mediaFolder,item.file),
+      })),
+    ]);
     await saveBackupInfo(createdAt,file.size);
     return file;
   } catch(error){
@@ -150,7 +128,7 @@ async function inspectBackup(source:File,originalName:string):Promise<Inspection
       const keys=await snapshot.getAllAsync('PRAGMA foreign_key_check');
       if(check?.integrity_check!=='ok'||keys.length)throw new Error('Yedek veritabanı sağlam değil.');
       const version=await snapshot.getFirstAsync<{user_version:number}>('PRAGMA user_version');
-      if(version?.user_version!==1)throw new Error('İzlek veritabanı sürümü desteklenmiyor.');
+      if(!version||version.user_version<1||version.user_version>databaseVersion)throw new Error('İzlek veritabanı sürümü desteklenmiyor.');
       const projects=(await snapshot.getFirstAsync<{n:number}>('SELECT COUNT(*) n FROM projects'))?.n??0;
       const tasks=(await snapshot.getFirstAsync<{n:number}>('SELECT COUNT(*) n FROM tasks'))?.n??0;
       const media=await snapshot.getAllAsync<Pick<Media,'kind'|'file'|'size'>>('SELECT kind,file,size FROM media');

@@ -7,6 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { BackupPickerListener } from '../src/backup-picker';
 import { DesignProvider } from '../src/ui';
+import { ProjectNoticeProvider } from '../src/project-notice';
 import { DataProvider } from '../src/state';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -36,8 +37,10 @@ function Layout() {
       <StatusBar style="light" />
       <DesignProvider>
         <DataProvider>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0E0E0E' }, animation: 'fade' }} />
-          <BackupPickerListener />
+          <ProjectNoticeProvider>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0E0E0E' }, animation: 'fade' }} />
+            <BackupPickerListener />
+          </ProjectNoticeProvider>
         </DataProvider>
       </DesignProvider>
     </GestureHandlerRootView>

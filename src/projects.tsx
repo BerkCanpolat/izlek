@@ -1,19 +1,25 @@
 import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
-import { saveProject, starProject, moveTask, type ProjectInput } from './db';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BoardCanvas } from './board-canvas';
+import { saveBoardLabels, saveBoardLayout, saveProject, starProject, moveTask, type ProjectInput } from './db';
 import { DatePicker } from './fields';
 import { demoCover, mediaSource, selectImages, storeMedia, type Picked } from './media';
-import { LABELS, STATUSES, SWATCHES, dayId, days, fromDay, fullDate, shortDate, type Label, type Project, type Status, type Task } from './model';
+import { LABELS, STATUSES, SWATCHES, dayId, days, defaultBoardLabels, emptyProjectDocs, fromDay, fullDate, shortDate, type BoardLabels, type Label, type Project, type ProjectTemplate, type Status, type Task } from './model';
+import { ProjectClassification, ProjectDocumentationForm } from './project-documentation';
+import { useNotice } from './project-notice';
+import { ProjectMenu } from './project-menu';
+import { ProjectPlanning } from './project-planning';
 import type { Nav } from './navigation';
+import { taskSound } from './native-experience';
 import { act, useData } from './state';
 import { technologies, technologyById } from './technologies';
 import {
-  Action,At,Box,Brand,C,ChoiceRow,Field,Frame,Heading,Hit,I,Icon,IconButton,Line,MenuRow,Progress,
+  Action,At,BottomTabs,bottomTabsHeight,Box,Brand,C,ChoiceRow,Field,Frame,Heading,Hit,I,Icon,IconButton,Line,MenuRow,Progress,
   SearchBox,Section,Segments,Sheet,StateMark,T,Tabs,TagRow,Top,Txt,useDesign,
 } from './ui';
 
@@ -120,15 +126,19 @@ export function TechPicker({initial,back,apply}:{
   </Frame>;
 }
 
-export function ProjectForm({project,nav}:{project?:Project;nav:Nav}){
+export function ProjectForm({project,template,nav}:{project?:Project;template?:ProjectTemplate;nav:Nav}){
   const data=useData();
+  const notice=useNotice();
+  const savedId=useRef(project?.id);
   const {unit}=useDesign();
   const [input,setInput]=useState<ProjectInput>(()=>({
-    name:project?.name??'',description:project?.description??'',area:project?.area??'',deadline:project?.deadline??null,
-    color:project?.color??SWATCHES[0]!.value,tech:project?.tech??[],
+    name:project?.name??'',description:project?.description??template?.description??'',area:project?.area??template?.area??'',deadline:project?.deadline??null,
+    color:project?.color??template?.color??SWATCHES[0]!.value,tech:project?.tech??template?.tech??[],
+    docs:project?data.projectDocs[project.id]??emptyProjectDocs:emptyProjectDocs,
   }));
   const [picker,setPicker]=useState(false),[date,setDate]=useState(false),[busy,setBusy]=useState(false);
-  const [cover,setCover]=useState<Picked>();
+  const [cover,setCover]=useState<Picked>(),[logo,setLogo]=useState<Picked>(),[docsEditor,setDocsEditor]=useState(false);
+  const storedLogo=data.media.find(m=>m.projectId===project?.id&&m.kind==='logo');
   const stored=project?data.media.find(m=>m.projectId===project.id&&m.kind==='cover'):undefined;
   const image=cover?{uri:cover.uri}:stored?{uri:mediaSource(stored)}:project?demoCover(project.id):undefined;
   function field<K extends keyof ProjectInput>(key:K,value:ProjectInput[K]){
@@ -138,15 +148,24 @@ export function ProjectForm({project,nav}:{project?:Project;nav:Nav}){
     if(busy||!input.name.trim())return;
     setBusy(true);
     await act(async()=>{
-      const id=await saveProject(input,project?.id);
-      if(cover) await storeMedia(cover,id,'cover',null,stored);
+      const id=await saveProject(input,savedId.current,template);
+      savedId.current=id;
+      if(cover){await storeMedia(cover,id,'cover',null,stored);setCover(undefined);}
+      if(logo){await storeMedia(logo,id,'logo',null,storedLogo);setLogo(undefined);}
       return id;
-    },id=>{ if(project)nav.back();else nav.replace('project',{id}); });
+    },id=>{
+      if(project)nav.back();else nav.replace('project',{id});
+      notice({title:project?'Proje güncellendi':'Proje oluşturuldu'});
+    });
     setBusy(false);
   }
+  if(docsEditor)return <ProjectDocumentationForm value={input.docs??emptyProjectDocs} initialLogo={logo}
+    storedLogo={storedLogo?mediaSource(storedLogo):undefined} back={()=>setDocsEditor(false)} save={(docs,picked)=>{
+      field('docs',docs);setLogo(picked);setDocsEditor(false);
+    }}/>;
   if(picker)return <TechPicker initial={input.tech} back={()=>setPicker(false)}
     apply={ids=>{field('tech',ids);setPicker(false);}}/>;
-  if(project)return <Frame bodyHeight={788}>
+  if(project)return <Frame bodyHeight={1025}>
     <Top back={nav.back} close/>
     <Heading title="Projeyi düzenle" y={118} size={37}/>
     <Field y={153} label="Proje adı" value={input.name} onChange={v=>field('name',v)} maxLength={80}/>
@@ -161,12 +180,16 @@ export function ProjectForm({project,nav}:{project?:Project;nav:Nav}){
       onPress={()=>setDate(true)} placeholder="Tarih seç"/>
     <Field x={209} y={514} w={167} label="Alan · İsteğe bağlı" value={input.area} onChange={v=>field('area',v)} placeholder="Frontend" maxLength={40}/>
     <MenuRow y={625} icon="projects" title="Teknolojiler" sub={input.tech.length+' teknoloji'} onPress={()=>setPicker(true)}/>
-    <Action y={719} h={49} title="Değişiklikleri kaydet" disabled={busy||!input.name.trim()} onPress={()=>void commit()}/>
+    <ProjectClassification y={701} value={input.docs??emptyProjectDocs} onChange={docs=>field('docs',docs)}/>
+    <MenuRow y={855} icon="note" title="README bilgileri" sub={logo||storedLogo?'Ayrıntılar ve proje logosu':'Ayrıntılar ve logo ekle'}
+      onPress={()=>setDocsEditor(true)}/>
+    <Action y={943} h={49} title="Değişiklikleri kaydet" disabled={busy||!input.name.trim()} onPress={()=>void commit()}/>
     <DatePicker visible={date} value={input.deadline} title="Hedef bitiş" close={()=>setDate(false)} onChange={v=>field('deadline',v)}/>
   </Frame>;
   const shown=input.tech.slice(0,6);
   const tagsExtra=shown.length>3?40:0;
-  const height=792+tagsExtra;
+  const templateSpace=template?39:0;
+  const height=1025+tagsExtra+templateSpace;
   return <Frame bodyHeight={height}>
     <Top back={nav.back} close/>
     <Heading title="Yeni proje" y={119} size={40}/>
@@ -186,7 +209,13 @@ export function ProjectForm({project,nav}:{project?:Project;nav:Nav}){
     <Section title="Teknolojiler" y={523} meta={input.tech.length+' seçili'}/>
     <TechTags ids={shown} y={541} overflow={Math.max(0,input.tech.length-6)} onOverflow={()=>setPicker(true)}/>
     <Action y={589+tagsExtra} icon="plus" title="Teknoloji seç" style="secondary" onPress={()=>setPicker(true)}/>
-    <Action y={715+tagsExtra} h={50} title="Projeyi oluştur" disabled={busy||!input.name.trim()} onPress={()=>void commit()}/>
+    <ProjectClassification y={661+tagsExtra} value={input.docs??emptyProjectDocs} onChange={docs=>field('docs',docs)}/>
+    <MenuRow y={808+tagsExtra} icon="note" title="README bilgileri" sub={logo?'Ayrıntılar ve proje logosu':'Ayrıntılar ve logo · İsteğe bağlı'}
+      onPress={()=>setDocsEditor(true)}/>
+    {!!template&&<T y={905+tagsExtra} w={352} size={13} col={C.soft} lines={2}>
+      {template.name} şablonu · {template.tasks.length} görev
+    </T>}
+    <Action y={910+tagsExtra+templateSpace} h={50} title="Projeyi oluştur" disabled={busy||!input.name.trim()} onPress={()=>void commit()}/>
   </Frame>;
 }
 
@@ -213,13 +242,14 @@ function ProjectHero({project,tab,setTab,nav,tasks,menu}:{
   </>;
 }
 
-function Overview({project,tasks,nav,setTab}:{
-  project:Project;tasks:Task[];nav:Nav;setTab:(tab:number)=>void;
+function Overview({project,tasks,nav,setTab,onDelete}:{
+  project:Project;tasks:Task[];nav:Nav;setTab:(tab:number)=>void;onDelete:()=>void;
 }){
   const {unit}=useDesign();
   const data=useData();
   const cover=data.media.find(m=>m.projectId===project.id&&m.kind==='cover');
   const src=cover?{uri:mediaSource(cover)}:demoCover(project.id);
+  const area=[data.projectDocs[project.id]?.category,project.area].filter(Boolean).join(' · ');
   const {done,percent}=projectStats(tasks);
   return <View pointerEvents="box-none" style={{paddingTop:unit(src?198:205)}}>
     {!!src&&<View style={{height:unit(119),marginHorizontal:unit(24),marginBottom:unit(14),overflow:'hidden',borderRadius:unit(9)}}>
@@ -250,39 +280,23 @@ function Overview({project,tasks,nav,setTab}:{
       <Line y={216}/>
       <I x={35} y={237} name="flag" size={18} col={C.dim}/>
       <T x={54} y={242} size={14} weight="medium" col={C.soft}>Alan</T>
-      <T x={190} w={186} y={242} size={14} align="right" weight="medium">{project.area||'—'}</T>
+      <T x={190} w={186} y={242} size={14} align="right" weight="medium">{area||'—'}</T>
       <Action y={270} title="Görevleri aç" onPress={()=>setTab(1)}/>
     </View>
+    <ProjectPlanning project={project} tasks={tasks} nav={nav}/>
+    <View style={{height:unit(228),marginTop:unit(10)}}>
+      <MenuRow y={0} icon="note" title="Karar günlüğü" onPress={()=>nav.open('decisions',{id:project.id})}/>
+      <MenuRow y={55} icon="download" title="README hazırla" onPress={()=>nav.open('readme',{id:project.id})}/>
+      <MenuRow y={110} icon="edit" title="README bilgilerini düzenle" onPress={()=>nav.open('project-docs',{id:project.id})}/>
+      <MenuRow y={165} icon="trash" title="Projeyi sil" danger onPress={onDelete}/>
+    </View>
   </View>;
-}
-
-type Drop=(id:string,dx:number,dy:number)=>void;
-function BoardCard({task,x,y,nav,drop}:{task:Task;x:number;y:number;nav:Nav;drop:Drop}){
-  const {unit,scale}=useDesign();
-  const dx=useSharedValue(0),dy=useSharedValue(0),drag=useSharedValue(false);
-  const gesture=Gesture.Pan().activateAfterLongPress(230)
-    .onStart(()=>{drag.value=true;})
-    .onUpdate(e=>{dx.value=e.translationX;dy.value=e.translationY;})
-    .onEnd(e=>{scheduleOnRN(drop,task.id,e.translationX/scale,e.translationY/scale);})
-    .onFinalize(()=>{dx.value=withSpring(0,{damping:23,stiffness:335});dy.value=withSpring(0,{damping:23,stiffness:335});drag.value=false;});
-  const style=useAnimatedStyle(()=>({transform:[{translateX:dx.value},{translateY:dy.value},{scale:drag.value?1.045:1}],
-    zIndex:drag.value?5:0,elevation:drag.value?6:0}));
-  return <GestureDetector gesture={gesture}>
-    <Animated.View style={[{position:'absolute',left:unit(x),top:unit(y),width:unit(156),height:unit(58)},style]}>
-      <Hit x={0} y={0} w={156} h={58} label={task.title} action={()=>nav.open('task',{id:task.id})}>
-        <Box x={0} y={0} w={156} h={58} r={8} fill={C.surface} stroke={C.line}/>
-        <T x={9} y={20} w={139} size={12} weight="medium">{task.title}</T>
-        <TagRow x={9} y={28} labels={task.labels.slice(0,1)}/>
-        {task.dueOn&&<T x={81} y={42} w={67} size={10.5} align="right" weight="mono" col={C.dim}>{shortDate(fromDay(task.dueOn))}</T>}
-      </Hit>
-    </Animated.View>
-  </GestureDetector>;
 }
 
 function TaskListLine({task,y,nav}:{task:Task;y:number;nav:Nav}){
   return <Hit x={24} y={y} w={352} h={53} label={task.title} action={()=>nav.open('task',{id:task.id})}>
     <StateMark x={11} y={23} size={17} state={task.status}/>
-    <T x={34} y={20} w={246} size={14} weight="medium">{task.title}</T>
+    <T x={34} y={20} w={246} size={14} weight="medium" strike={task.status==='done'} col={task.status==='done'?C.soft:C.white}>{task.title}</T>
     <TagRow x={34} y={27} labels={task.labels.slice(0,3)}/>
     {task.dueOn&&<T x={248} w={80} y={19} size={10.5} col={C.dim} weight="mono" align="right">{shortDate(fromDay(task.dueOn))}</T>}
     <I x={343} y={24} name="right" size={15} col={C.dim}/>
@@ -294,16 +308,69 @@ type Filter={states:Status[];labels:Label[];dates:string[]};
 const clearFilter:Filter={states:[],labels:[],dates:[]};
 function flip<T>(list:T[],v:T){return list.includes(v)?list.filter(x=>x!==v):[...list,v];}
 
+function BoardLabelsSheet({projectId,labels,onClose}:{projectId:string;labels:BoardLabels;onClose:()=>void}){
+  const [draft,setDraft]=useState(labels),[busy,setBusy]=useState(false);
+  async function commit(){
+    if(busy)return;
+    Keyboard.dismiss();
+    setBusy(true);
+    await act(()=>saveBoardLabels(projectId,draft),onClose);
+    setBusy(false);
+  }
+  return <Sheet visible height={409} onClose={()=>{if(!busy)onClose();}}>
+    <T y={55} w={352} size={24} weight="semi">Sütun adları</T>
+    {STATUSES.map(({value,label},i)=><Field key={value} y={87+i*72} label={label} value={draft[value]}
+      onChange={name=>setDraft(prev=>({...prev,[value]:name}))} placeholder={label} maxLength={28}
+      />)}
+    <Action y={309} h={47} title="Adları kaydet" onPress={()=>void commit()} disabled={busy}/>
+    <Hit x={24} y={359} w={352} h={43} label="Varsayılan sütun adlarını kullan" action={()=>setDraft(defaultBoardLabels)}>
+      <T x={0} w={352} y={27} align="center" size={12} col={C.soft}>Varsayılana dön</T>
+    </Hit>
+  </Sheet>;
+}
+
 function Board({project,tasks,header,nav}:{
   project:Project;tasks:Task[];header:ReactNode;nav:Nav;
 }){
-  const [view,setView]=useState(0),[expanded,setExpanded]=useState(false),[search,setSearch]=useState(false);
+  const data=useData();
+  const {unit,bottom,scale}=useDesign();
+  const insets=useSafeAreaInsets();
+  const [view,setView]=useState(0),[editing,setEditing]=useState(false),[search,setSearch]=useState(false);
+  const [focused,setFocused]=useState(false),[renaming,setRenaming]=useState(false);
+  const focusProgress=useSharedValue(0);
+  const toggleFocus=useCallback(()=>{
+    Keyboard.dismiss();
+    setFocused(current=>!current);
+  },[]);
+  const labels=data.boardLabels[project.id]??defaultBoardLabels;
+  const canvasTop=search?331:273;
+  const navigationHeight=bottomTabsHeight+bottom/scale;
+  const navMotion=useAnimatedStyle(()=>({
+    transform:[{translateY:navigationHeight*scale*focusProgress.value}],
+    opacity:1-focusProgress.value,
+  }));
+  const headerMotion=useAnimatedStyle(()=>({
+    transform:[{translateY:-canvasTop*scale*focusProgress.value}],
+    opacity:1-focusProgress.value,
+  }));
+
+  useEffect(()=>{
+    focusProgress.value=withTiming(focused?1:0,{duration:310,easing:Easing.inOut(Easing.cubic)});
+  },[focused,focusProgress]);
+  useFocusEffect(useCallback(()=>{
+    if(!focused)return;
+    const handler=BackHandler.addEventListener('hardwareBackPress',()=>{
+      setFocused(false);
+      return true;
+    });
+    return ()=>handler.remove();
+  },[focused]));
   const [query,setQuery]=useState(''),[showFilters,setShowFilters]=useState(false);
   const [filters,setFilters]=useState<Filter>(clearFilter),[draft,setDraft]=useState<Filter>(clearFilter);
   const q=useDeferredValue(query.toLocaleLowerCase('tr').trim());
   const today=dayId(),nextWeek=dayId(days(new Date(),7));
   const visible=useMemo(()=>tasks.filter(t=>{
-    const okText=!q||(t.title+' '+t.note).toLocaleLowerCase('tr').includes(q);
+    const okText=!q||(t.title+' '+t.note+' '+t.blocker).toLocaleLowerCase('tr').includes(q);
     const okState=!filters.states.length||filters.states.includes(t.status);
     const okLabel=!filters.labels.length||filters.labels.some(l=>t.labels.includes(l));
     const d=t.dueOn;
@@ -311,74 +378,62 @@ function Board({project,tasks,header,nav}:{
       rule==='Bugün'?d===today:rule==='Bu hafta'?d>=today&&d<nextWeek:d<today&&t.status!=='done');
     return okText&&okState&&okLabel&&okDate;
   }),[tasks,q,filters,today,nextWeek]);
-  const todo=visible.filter(t=>t.status==='todo'),doing=visible.filter(t=>t.status==='doing');
-  const done=visible.filter(t=>t.status==='done').sort((a,b)=>(b.completedAt??0)-(a.completedAt??0));
+  const cards=useMemo(()=>({
+    todo:visible.filter(t=>t.status==='todo'),doing:visible.filter(t=>t.status==='doing'),
+    done:visible.filter(t=>t.status==='done').sort((a,b)=>(b.completedAt??0)-(a.completedAt??0)),
+  }),[visible]);
   const offset=search?57:0;
-  const laneTop=279+offset;
-  const rows=Math.max(4,todo.length,doing.length);
-  const laneHeight=369+(rows-4)*63;
-  const completedTop=laneTop+laneHeight+20;
-  const bodyHeight=expanded?Math.max(748,laneTop+130+done.length*60):view===0
-    ?Math.max(748,completedTop+73):Math.max(748,369+offset+(doing.length+todo.length)*54+62);
-  const add=(status:Status)=>nav.open('new-task',{projectId:project.id,status});
-  function drop(id:string,dx:number,dy:number){
-    const task=visible.find(t=>t.id===id);
-    if(!task)return;
-    const peers=task.status==='todo'?todo:doing;
-    const from=Math.max(0,peers.findIndex(t=>t.id===id));
-    const x=(task.status==='todo'?110:290)+dx;
-    const targetY=laneTop+56+from*63+dy;
-    const status:Status=targetY+29>=completedTop-10?'done':x<200?'todo':'doing';
-    const list=(status==='todo'?todo:doing).filter(t=>t.id!==id);
-    const target=Math.round((targetY-(laneTop+56))/63);
-    if(status===task.status&&Math.abs(dy)<27)return;
-    void act(()=>moveTask(id,status,status==='done'?undefined:list[Math.max(0,target)]?.id));
-  }
   const tags=filters.labels.length+filters.states.length+filters.dates.length;
-  return <Frame bodyHeight={bodyHeight} nav="projects" goTab={nav.goTab}>
+  const sections=['doing','todo','done'] as const;
+  const bodyHeight=Math.max(748,378+visible.length*54+sections.length*39+offset);
+  const controls=<>
     {header}
-    <Segments x={24} y={220} w={166} items={['Pano','Liste']} active={view} onChange={i=>{setView(i);setExpanded(false);}}/>
+    <Segments x={24} y={220} w={166} items={['Pano','Liste']} active={view}
+      onChange={i=>{setView(i);setEditing(false);}}/>
+    {view===0&&<Hit x={198} y={220} w={93} h={40} label={editing?'Pano düzenini bitir':'Panoyu düzenle'}
+      action={()=>setEditing(e=>!e)}>
+      <Box x={0} y={0} w={93} h={40} r={8} fill={editing?C.greenBg:C.surface} stroke={editing?'#2B4035':C.line}/>
+      <I x={17} y={20} name={editing?'check':'edit'} size={15} col={editing?C.green:C.soft}/>
+      <T x={31} y={24} w={58} size={12} weight="medium" col={editing?C.green:C.soft}>{editing?'Bitti':'Düzenle'}</T>
+    </Hit>}
     <IconButton x={319} y={240} icon="search" label="Panoda ara" onPress={()=>{setSearch(v=>!v);setQuery('');}} col={C.soft}/>
     <IconButton x={368} y={240} icon="sliders" label="Görevleri filtrele" onPress={()=>{setDraft(filters);setShowFilters(true);}}/>
     {!!tags&&<Box x={378} y={225} w={5} h={5} r={2.5} fill={C.green}/>}
     {search&&<SearchBox y={274} value={query} onChange={setQuery} placeholder="Görev ara"/>}
-    {expanded?<>
-      <Hit x={24} y={laneTop+2} w={352} h={54} label="Bitti bölümünü kapat" action={()=>setExpanded(false)}>
-        <Box x={0} y={0} w={352} h={54} r={9} fill={C.greenBg} stroke="#2B4035"/>
-        <StateMark x={19} y={27} size={17} state="done"/>
-        <T x={36} y={32} size={15} weight="semi" col={C.green}>Bitti</T>
-        <T x={90} y={32} size={12} col={C.green}>{done.length} görev</T>
-      </Hit>
-      {done.map((task,i)=><TaskListLine key={task.id} task={task} y={laneTop+70+i*60} nav={nav}/>)}
-      <Action y={Math.max(650,laneTop+76+done.length*60)} title="Açık görevlere dön" style="secondary" onPress={()=>setExpanded(false)}/>
-    </>:view===0?<>
-      {([todo,doing] as const).map((items,i)=>{
-        const x=24+i*180,state=i===0?'todo':'doing';
-        return <At key={state} x={x} y={laneTop} w={172} h={laneHeight}>
-          <Box x={0} y={0} w={172} h={laneHeight} r={10} fill="#141414" stroke={C.line}/>
-          <StateMark x={17} y={25} size={13} state={state}/>
-          <T x={29} y={30} w={117} size={14} weight="semi">{i===0?'Yapılacak':'Yapılıyor'}</T>
-          <T x={135} w={24} y={30} size={11} col={C.dim} align="right" weight="mono">{items.length}</T>
-          <Line x={9} end={163} y={47}/>
-          <Action x={8} y={laneHeight-53} w={156} h={46} title="Görev ekle" icon="plus" style="secondary" onPress={()=>add(state)}/>
-        </At>;
-      })}
-      {[todo,doing].flatMap((items,i)=>items.map((task,j)=><BoardCard key={task.id} task={task}
-        x={32+i*180} y={laneTop+56+j*63} nav={nav} drop={drop}/>))}
-      <Hit x={24} y={completedTop} w={352} h={54} label="Bitti bölümünü aç" action={()=>setExpanded(true)}>
-        <Box x={0} y={0} w={352} h={54} r={9} fill={C.greenBg} stroke="#2B4035"/>
-        <StateMark x={19} y={27} size={17} state="done"/>
-        <T x={36} y={32} size={15} weight="semi" col={C.green}>Bitti</T>
-        <T x={90} y={32} size={12} col={C.green}>{done.length} görev</T>
-        <I x={330} y={27} name="down" size={18} col={C.green}/>
-      </Hit>
+  </>;
+
+  const chromeAccessibility={
+    pointerEvents:focused?'none':'auto',
+    accessibilityElementsHidden:focused,
+    importantForAccessibility:focused?'no-hide-descendants':'auto',
+  } as const;
+
+  return <Frame bodyHeight={bodyHeight} nav={view===0?undefined:'projects'} goTab={nav.goTab} scroll={view!==0}>
+    {view===0?<>
+      <BoardCanvas cards={cards} initialLayout={data.boardLayouts[project.id]} labels={labels} editing={editing}
+        top={canvasTop} safeTop={insets.top/scale+5} safeBottom={bottom/scale} navigationHeight={navigationHeight}
+        focused={focused} focusProgress={focusProgress} onToggleFocus={toggleFocus} onRename={()=>setRenaming(true)}
+        add={status=>nav.open('new-task',{projectId:project.id,status})} open={id=>nav.open('task',{id})}
+        drop={(id,status,beforeId)=>void act(()=>moveTask(id,status,beforeId),changed=>{
+          if(changed)taskSound(status==='done'?'done':'move');
+        })}
+        save={layout=>void act(()=>saveBoardLayout(project.id,layout))}/>
+      <Animated.View {...chromeAccessibility} style={[boardStyles.header,{height:unit(canvasTop)},headerMotion]}>{controls}</Animated.View>
+      <Animated.View {...chromeAccessibility} style={[boardStyles.navigation,navMotion]}>
+        <BottomTabs nav="projects" goTab={nav.goTab}/>
+      </Animated.View>
     </>:<>
-      <Section y={295+offset} title="Yapılıyor" meta={doing.length+' görev'}/>
-      {doing.map((t,i)=><TaskListLine key={t.id} task={t} y={308+offset+i*54} nav={nav}/>)}
-      <Section y={345+offset+doing.length*54} title="Yapılacak" meta={todo.length+' görev'}/>
-      {todo.map((t,i)=><TaskListLine key={t.id} task={t} y={357+offset+(doing.length+i)*54} nav={nav}/>)}
-      <Action y={Math.max(688,367+offset+(doing.length+todo.length)*54)} title="Biten görevleri göster" icon="check"
-        h={46} style="secondary" onPress={()=>setExpanded(true)}/>
+      {controls}
+      {sections.map((status,i)=>{
+        const y=292+offset+sections.slice(0,i).reduce((n,s)=>n+39+cards[s].length*54,0);
+        const items=cards[status];
+        return <View key={status}>
+          <Section y={y} title={labels[status]} meta={items.length+' görev'}/>
+          {items.map((task,j)=><TaskListLine key={task.id} task={task} y={y+11+j*54} nav={nav}/>)}
+        </View>;
+      })}
+      <Action y={Math.max(688,310+offset+visible.length*54+sections.length*39)}
+        title="Görev ekle" icon="plus" h={46} style="secondary" onPress={()=>nav.open('new-task',{projectId:project.id})}/>
     </>}
     <Sheet visible={showFilters} onClose={()=>setShowFilters(false)} height={503}>
       <T y={54} size={27} weight="semi">Görevleri filtrele</T>
@@ -386,8 +441,8 @@ function Board({project,tasks,header,nav}:{
         <T x={0} y={30} w={98} align="right" size={13} weight="medium" col={C.soft}>Temizle</T>
       </Hit>
       <Section y={95} title="Durum"/>
-      <ChoiceRow y={110} items={STATUSES.map(x=>x.label)} selected={STATUSES.filter(x=>draft.states.includes(x.value)).map(x=>x.label)}
-        onChange={name=>setDraft(f=>({...f,states:flip(f.states,STATUSES.find(s=>s.label===name)!.value)}))}/>
+      <ChoiceRow y={110} items={STATUSES.map(x=>labels[x.value])} ids={STATUSES.map(x=>x.value)} selected={draft.states}
+        onChange={value=>setDraft(f=>({...f,states:flip(f.states,value as Status)}))}/>
       <Line y={164}/>
       <Section y={196} title="Etiketler"/>
       <ChoiceRow y={212} items={LABELS} selected={draft.labels} onChange={name=>setDraft(f=>({...f,labels:flip(f.labels,name as Label)}))}/>
@@ -397,27 +452,29 @@ function Board({project,tasks,header,nav}:{
         onChange={name=>setDraft(f=>({...f,dates:flip(f.dates,name)}))}/>
       <Action y={418} h={51} title="Sonuçları göster" onPress={()=>{setFilters(draft);setShowFilters(false);}}/>
     </Sheet>
+    {renaming&&<BoardLabelsSheet projectId={project.id} labels={labels} onClose={()=>setRenaming(false)}/>}
   </Frame>;
 }
 
-export function ProjectPage({project,nav,analytics}:{
-  project:Project;nav:Nav;analytics:(tasks:Task[])=>ReactNode;
+const boardStyles=StyleSheet.create({
+  header:{position:'absolute',top:0,left:0,right:0,backgroundColor:C.bg},
+  navigation:{position:'absolute',bottom:0,left:0,right:0},
+});
+
+export function ProjectPage({project,nav,analytics,initialTab=0}:{
+  project:Project;nav:Nav;analytics:(tasks:Task[])=>ReactNode;initialTab?:number;
 }){
   const data=useData();
-  const [tab,setTab]=useState(0),[editing,setEditing]=useState(false),[menu,setMenu]=useState(false);
+  const [tab,setTab]=useState(initialTab),[editing,setEditing]=useState(false),[menu,setMenu]=useState<'options'|'delete'|null>(null);
   const tasks=useMemo(()=>data.tasks.filter(t=>t.projectId===project.id),[data.tasks,project.id]);
-  const header=<ProjectHero project={project} tab={tab} setTab={setTab} nav={nav} tasks={tasks} menu={()=>setMenu(true)}/>;
-  const options=<Sheet visible={menu} onClose={()=>setMenu(false)} height={241}>
-    <Section y={46} title="Proje seçenekleri"/>
-    <MenuRow y={63} icon="edit" title="Projeyi düzenle" onPress={()=>{setMenu(false);nav.open('edit-project',{id:project.id});}}/>
-    <MenuRow y={120} icon="archive" title="Projeyi tamamla" onPress={()=>{setMenu(false);nav.open('finish',{id:project.id});}}/>
-  </Sheet>;
+  const header=<ProjectHero project={project} tab={tab} setTab={setTab} nav={nav} tasks={tasks} menu={()=>setMenu('options')}/>;
+  const options=menu&&<ProjectMenu project={project} nav={nav} initialMode={menu} onClose={()=>setMenu(null)} afterDelete={nav.back}/>;
   if(editing)return <TechPicker initial={project.tech} back={()=>setEditing(false)} apply={tech=>
     void act(()=>saveProject({...project,tech},project.id),()=>setEditing(false))}/>;
   if(tab===1)return <><Board project={project} tasks={tasks} header={header} nav={nav}/>{options}</>;
   return <Frame nav="projects" goTab={nav.goTab} bodyHeight={tab===3?Math.max(748,335+project.tech.length*57):748}>
     {header}
-    {tab===0&&<Overview project={project} tasks={tasks} nav={nav} setTab={setTab}/>}
+    {tab===0&&<Overview project={project} tasks={tasks} nav={nav} setTab={setTab} onDelete={()=>setMenu('delete')}/>}
     {tab===2&&analytics(tasks)}
     {tab===3&&<>
       <Section y={240} title="Kullanılanlar" meta={project.tech.length+' teknoloji'}/>

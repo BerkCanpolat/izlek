@@ -1,6 +1,7 @@
 export const technologies = [
   {
     "id": "html5",
+    "hex": "#E34F26",
     "name": "HTML",
     "group": "Diller",
     "paths": [
@@ -9,6 +10,7 @@ export const technologies = [
   },
   {
     "id": "css",
+    "hex": "#663399",
     "name": "CSS",
     "group": "Diller",
     "paths": [
@@ -17,6 +19,7 @@ export const technologies = [
   },
   {
     "id": "javascript",
+    "hex": "#F7DF1E",
     "name": "JavaScript",
     "group": "Diller",
     "paths": [
@@ -25,6 +28,7 @@ export const technologies = [
   },
   {
     "id": "typescript",
+    "hex": "#3178C6",
     "name": "TypeScript",
     "group": "Diller",
     "paths": [
@@ -33,6 +37,7 @@ export const technologies = [
   },
   {
     "id": "python",
+    "hex": "#3776AB",
     "name": "Python",
     "group": "Diller",
     "paths": [
@@ -41,6 +46,7 @@ export const technologies = [
   },
   {
     "id": "go",
+    "hex": "#00ADD8",
     "name": "Go",
     "group": "Diller",
     "paths": [
@@ -49,6 +55,7 @@ export const technologies = [
   },
   {
     "id": "rust",
+    "hex": "#F4F4F4",
     "name": "Rust",
     "group": "Diller",
     "paths": [
@@ -57,6 +64,7 @@ export const technologies = [
   },
   {
     "id": "php",
+    "hex": "#777BB4",
     "name": "PHP",
     "group": "Diller",
     "paths": [
@@ -65,6 +73,7 @@ export const technologies = [
   },
   {
     "id": "react",
+    "hex": "#61DAFB",
     "name": "React",
     "group": "Ön yüz",
     "paths": [
@@ -73,6 +82,7 @@ export const technologies = [
   },
   {
     "id": "vuedotjs",
+    "hex": "#4FC08D",
     "name": "Vue.js",
     "group": "Ön yüz",
     "paths": [
@@ -81,6 +91,7 @@ export const technologies = [
   },
   {
     "id": "angular",
+    "hex": "#0F0F11",
     "name": "Angular",
     "group": "Ön yüz",
     "paths": [
@@ -89,6 +100,7 @@ export const technologies = [
   },
   {
     "id": "svelte",
+    "hex": "#FF3E00",
     "name": "Svelte",
     "group": "Ön yüz",
     "paths": [
@@ -97,6 +109,7 @@ export const technologies = [
   },
   {
     "id": "nextdotjs",
+    "hex": "#F4F4F4",
     "name": "Next.js",
     "group": "Ön yüz",
     "paths": [
@@ -105,6 +118,7 @@ export const technologies = [
   },
   {
     "id": "nuxt",
+    "hex": "#00DC82",
     "name": "Nuxt",
     "group": "Ön yüz",
     "paths": [
@@ -113,6 +127,7 @@ export const technologies = [
   },
   {
     "id": "astro",
+    "hex": "#BC52EE",
     "name": "Astro",
     "group": "Ön yüz",
     "paths": [
@@ -121,6 +136,7 @@ export const technologies = [
   },
   {
     "id": "vite",
+    "hex": "#9135FF",
     "name": "Vite",
     "group": "Ön yüz",
     "paths": [
@@ -129,6 +145,7 @@ export const technologies = [
   },
   {
     "id": "tailwindcss",
+    "hex": "#38BDF8",
     "name": "Tailwind CSS",
     "group": "Ön yüz",
     "paths": [
@@ -137,6 +154,7 @@ export const technologies = [
   },
   {
     "id": "shadcnui",
+    "hex": "#F4F4F4",
     "name": "shadcn/ui",
     "group": "Ön yüz",
     "paths": [
@@ -145,6 +163,7 @@ export const technologies = [
   },
   {
     "id": "reactquery",
+    "hex": "#FF4154",
     "name": "TanStack Query",
     "group": "Ön yüz",
     "paths": [
@@ -153,6 +172,7 @@ export const technologies = [
   },
   {
     "id": "radixui",
+    "hex": "#F4F4F4",
     "name": "Radix UI",
     "group": "Ön yüz",
     "paths": [
@@ -161,6 +181,7 @@ export const technologies = [
   },
   {
     "id": "mui",
+    "hex": "#007FFF",
     "name": "Material UI",
     "group": "Ön yüz",
     "paths": [
@@ -169,6 +190,7 @@ export const technologies = [
   },
   {
     "id": "redux",
+    "hex": "#764ABC",
     "name": "Redux",
     "group": "Ön yüz",
     "paths": [
@@ -177,6 +199,7 @@ export const technologies = [
   },
   {
     "id": "bootstrap",
+    "hex": "#7952B3",
     "name": "Bootstrap",
     "group": "Ön yüz",
     "paths": [
@@ -185,6 +208,7 @@ export const technologies = [
   },
   {
     "id": "sass",
+    "hex": "#CC6699",
     "name": "Sass",
     "group": "Ön yüz",
     "paths": [
@@ -193,6 +217,7 @@ export const technologies = [
   },
   {
     "id": "reactrouter",
+    "hex": "#CA4245",
     "name": "React Router",
     "group": "Ön yüz",
     "paths": [
@@ -201,6 +226,7 @@ export const technologies = [
   },
   {
     "id": "nodedotjs",
+    "hex": "#5FA04E",
     "name": "Node.js",
     "group": "Sunucu",
     "paths": [
@@ -209,6 +235,7 @@ export const technologies = [
   },
   {
     "id": "bun",
+    "hex": "#000000",
     "name": "Bun",
     "group": "Sunucu",
     "paths": [
@@ -217,6 +244,7 @@ export const technologies = [
   },
   {
     "id": "deno",
+    "hex": "#F4F4F4",
     "name": "Deno",
     "group": "Sunucu",
     "paths": [
@@ -225,6 +253,7 @@ export const technologies = [
   },
   {
     "id": "express",
+    "hex": "#F4F4F4",
     "name": "Express",
     "group": "Sunucu",
     "paths": [
@@ -233,6 +262,7 @@ export const technologies = [
   },
   {
     "id": "nestjs",
+    "hex": "#E0234E",
     "name": "NestJS",
     "group": "Sunucu",
     "paths": [
@@ -241,6 +271,7 @@ export const technologies = [
   },
   {
     "id": "fastapi",
+    "hex": "#009688",
     "name": "FastAPI",
     "group": "Sunucu",
     "paths": [
@@ -249,6 +280,7 @@ export const technologies = [
   },
   {
     "id": "django",
+    "hex": "#44B78B",
     "name": "Django",
     "group": "Sunucu",
     "paths": [
@@ -257,6 +289,7 @@ export const technologies = [
   },
   {
     "id": "laravel",
+    "hex": "#FF2D20",
     "name": "Laravel",
     "group": "Sunucu",
     "paths": [
@@ -265,6 +298,7 @@ export const technologies = [
   },
   {
     "id": "postgresql",
+    "hex": "#4169E1",
     "name": "PostgreSQL",
     "group": "Veri",
     "paths": [
@@ -273,6 +307,7 @@ export const technologies = [
   },
   {
     "id": "sqlite",
+    "hex": "#77B6DF",
     "name": "SQLite",
     "group": "Veri",
     "paths": [
@@ -281,6 +316,7 @@ export const technologies = [
   },
   {
     "id": "mongodb",
+    "hex": "#47A248",
     "name": "MongoDB",
     "group": "Veri",
     "paths": [
@@ -289,6 +325,7 @@ export const technologies = [
   },
   {
     "id": "redis",
+    "hex": "#FF4438",
     "name": "Redis",
     "group": "Veri",
     "paths": [
@@ -297,6 +334,7 @@ export const technologies = [
   },
   {
     "id": "supabase",
+    "hex": "#3FCF8E",
     "name": "Supabase",
     "group": "Veri",
     "paths": [
@@ -305,6 +343,7 @@ export const technologies = [
   },
   {
     "id": "firebase",
+    "hex": "#DD2C00",
     "name": "Firebase",
     "group": "Veri",
     "paths": [
@@ -313,6 +352,7 @@ export const technologies = [
   },
   {
     "id": "prisma",
+    "hex": "#A0AEC0",
     "name": "Prisma",
     "group": "Veri",
     "paths": [
@@ -321,6 +361,7 @@ export const technologies = [
   },
   {
     "id": "drizzle",
+    "hex": "#C5F74F",
     "name": "Drizzle ORM",
     "group": "Veri",
     "paths": [
@@ -329,6 +370,7 @@ export const technologies = [
   },
   {
     "id": "graphql",
+    "hex": "#E10098",
     "name": "GraphQL",
     "group": "Veri",
     "paths": [
@@ -337,6 +379,7 @@ export const technologies = [
   },
   {
     "id": "kotlin",
+    "hex": "#7F52FF",
     "name": "Kotlin",
     "group": "Mobil",
     "paths": [
@@ -345,6 +388,7 @@ export const technologies = [
   },
   {
     "id": "jetpackcompose",
+    "hex": "#4285F4",
     "name": "Jetpack Compose",
     "group": "Mobil",
     "paths": [
@@ -353,6 +397,7 @@ export const technologies = [
   },
   {
     "id": "swift",
+    "hex": "#F05138",
     "name": "Swift",
     "group": "Mobil",
     "paths": [
@@ -361,6 +406,7 @@ export const technologies = [
   },
   {
     "id": "flutter",
+    "hex": "#02569B",
     "name": "Flutter",
     "group": "Mobil",
     "paths": [
@@ -369,6 +415,7 @@ export const technologies = [
   },
   {
     "id": "react-native",
+    "hex": "#61DAFB",
     "name": "React Native",
     "group": "Mobil",
     "paths": [
@@ -377,6 +424,7 @@ export const technologies = [
   },
   {
     "id": "android",
+    "hex": "#3DDC84",
     "name": "Android",
     "group": "Mobil",
     "paths": [
@@ -385,6 +433,7 @@ export const technologies = [
   },
   {
     "id": "expo",
+    "hex": "#F4F4F4",
     "name": "Expo",
     "group": "Mobil",
     "paths": [
@@ -393,6 +442,7 @@ export const technologies = [
   },
   {
     "id": "vitest",
+    "hex": "#00FF74",
     "name": "Vitest",
     "group": "Test ve bileşen",
     "paths": [
@@ -401,6 +451,7 @@ export const technologies = [
   },
   {
     "id": "jest",
+    "hex": "#C21325",
     "name": "Jest",
     "group": "Test ve bileşen",
     "paths": [
@@ -409,6 +460,7 @@ export const technologies = [
   },
   {
     "id": "cypress",
+    "hex": "#69D3A7",
     "name": "Cypress",
     "group": "Test ve bileşen",
     "paths": [
@@ -417,6 +469,7 @@ export const technologies = [
   },
   {
     "id": "storybook",
+    "hex": "#FF4785",
     "name": "Storybook",
     "group": "Test ve bileşen",
     "paths": [
@@ -425,6 +478,7 @@ export const technologies = [
   },
   {
     "id": "selenium",
+    "hex": "#43B02A",
     "name": "Selenium",
     "group": "Test ve bileşen",
     "paths": [
@@ -433,6 +487,7 @@ export const technologies = [
   },
   {
     "id": "git",
+    "hex": "#F03C2E",
     "name": "Git",
     "group": "Dağıtım ve sürüm",
     "paths": [
@@ -441,6 +496,7 @@ export const technologies = [
   },
   {
     "id": "github",
+    "hex": "#F4F4F4",
     "name": "GitHub",
     "group": "Dağıtım ve sürüm",
     "paths": [
@@ -449,6 +505,7 @@ export const technologies = [
   },
   {
     "id": "githubactions",
+    "hex": "#2088FF",
     "name": "GitHub Actions",
     "group": "Dağıtım ve sürüm",
     "paths": [
@@ -457,6 +514,7 @@ export const technologies = [
   },
   {
     "id": "docker",
+    "hex": "#6172FF",
     "name": "Docker",
     "group": "Dağıtım ve sürüm",
     "paths": [
@@ -465,6 +523,7 @@ export const technologies = [
   },
   {
     "id": "vercel",
+    "hex": "#F4F4F4",
     "name": "Vercel",
     "group": "Dağıtım ve sürüm",
     "paths": [
@@ -473,6 +532,7 @@ export const technologies = [
   },
   {
     "id": "netlify",
+    "hex": "#F4F4F4",
     "name": "Netlify",
     "group": "Dağıtım ve sürüm",
     "paths": [
@@ -481,6 +541,7 @@ export const technologies = [
   },
   {
     "id": "cloudflare",
+    "hex": "#F38020",
     "name": "Cloudflare",
     "group": "Dağıtım ve sürüm",
     "paths": [
@@ -489,6 +550,7 @@ export const technologies = [
   },
   {
     "id": "kubernetes",
+    "hex": "#326CE5",
     "name": "Kubernetes",
     "group": "Dağıtım ve sürüm",
     "paths": [

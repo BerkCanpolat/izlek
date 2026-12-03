@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { starProject } from './db';
 import type { Nav } from './navigation';
 import { demoCover, demoGallery, mediaSource } from './media';
+import { ProjectMenu } from './project-menu';
 import { fullDate, type Project, type Task } from './model';
 import { act, useData } from './state';
 import { technologyById } from './technologies';
@@ -18,11 +19,11 @@ function activeProjects(projects:Project[]) { return projects.filter(p=>p.archiv
 export function StackMarks({ids,y,x=78,size=14}:{ids:string[];y:number;x?:number;size?:number}){
   const known=ids.filter(id=>technologyById.has(id));
   return <>
-    {known.slice(0,6).map((id,i)=><At key={id} x={x+i*(size+11)} y={y-size/2}><Brand id={id} size={size} color={C.soft}/></At>)}
+    {known.slice(0,6).map((id,i)=><At key={id} x={x+i*(size+11)} y={y-size/2}><Brand id={id} size={size}/></At>)}
     {known.length>6&&<T x={x+6*(size+11)} y={y+4} size={11} col={C.soft} weight="mono">+{known.length-6}</T>}
   </>;
 }
-export function ProjectLine({p,tasks,nav}: {p:Project;tasks:Task[];nav:Nav}) {
+export function ProjectLine({p,tasks,nav,onOptions}: {p:Project;tasks:Task[];nav:Nav;onOptions:()=>void}) {
   const done=tasks.filter(t=>t.status==='done').length;
   const doing=tasks.filter(t=>t.status==='doing').length;
   const isDone=p.archivedAt!==null;
@@ -32,7 +33,7 @@ export function ProjectLine({p,tasks,nav}: {p:Project;tasks:Task[];nav:Nav}) {
   const height=p.tech.length?88:72;
   return <View style={{height:unit(height)}}>
     <Hit x={0} y={0} w={400} h={height} label={[p.name,...p.tech.map(id=>technologyById.get(id)?.name)].filter(Boolean).join(', ')}
-      action={()=>nav.open(isDone?'archive-project':'project',{id:p.id})}>
+      action={()=>nav.open(isDone?'archive-project':'project',{id:p.id})} onLongPress={onOptions}>
       <Box x={24} y={6} w={40} h={40} r={9} fill={C.raised} stroke={C.line}/>
       <I x={44} y={26} name={p.icon} size={19} col={color}/>
       <T x={77} w={250} y={20} size={17} weight="semi">{p.name}</T>
@@ -51,6 +52,8 @@ export function ProjectLine({p,tasks,nav}: {p:Project;tasks:Task[];nav:Nav}) {
 
 export function Projects({nav}:{nav:Nav}) {
   const data=useData(),{unit,bottom}=useDesign();
+  const [menuId,setMenuId]=useState<string>();
+  const selected=data.projects.find(p=>p.id===menuId);
   const [filter,setFilter]=useState(0),[search,setSearch]=useState(false),[query,setQuery]=useState('');
   const active=activeProjects(data.projects).length,total=data.projects.length;
   const projects=useMemo(()=>{
@@ -66,23 +69,26 @@ export function Projects({nav}:{nav:Nav}) {
     return map;
   },[data.tasks]);
   return <Frame nav="projects" goTab={nav.goTab} scroll={false}>
-    <Top right={{icon:'search',label:'Proje ara',action:()=>{setSearch(v=>!v);setQuery('');}}}/>
+    <Top right2={{icon:'note',label:'Proje şablonları',action:()=>nav.open('templates')}} right={{icon:'search',label:'Proje ara',action:()=>{setSearch(v=>!v);setQuery('');}}}/>
     <Heading title="Projeler" subtitle={filter===2?(total-active)+' tamamlanan proje':total+' proje'} y={117} size={42}/>
     {search&&<SearchBox y={151} value={query} onChange={setQuery} placeholder="Proje ara"/>}
     <Segments y={search?210:151} items={['Tümü  '+total,'Aktif  '+active,'Tamamlanan  '+(total-active)]} active={filter} onChange={setFilter}/>
     <View style={{position:'absolute',top:unit(search?267:208),bottom:unit(70),width:'100%'}}>
       <FlashList data={projects} keyExtractor={p=>p.id} showsVerticalScrollIndicator={false}
-        renderItem={({item})=><ProjectLine p={item} tasks={tasksBy.get(item.id)??[]} nav={nav}/>}
+        renderItem={({item})=><ProjectLine p={item} tasks={tasksBy.get(item.id)??[]} nav={nav} onOptions={()=>setMenuId(item.id)}/>}
         ListEmptyComponent={<View style={{height:unit(80)}}><T y={28} w={352} col={C.dim}>Bu görünümde proje yok.</T></View>}/>
     </View>
     <View pointerEvents="box-none" style={{position:'absolute',left:0,right:0,bottom:unit(18),height:unit(48)}}>
       <Action x={257} y={0} w={119} title="Proje" icon="plus" onPress={()=>nav.open('new-project')}/>
     </View>
+    {selected&&<ProjectMenu key={selected.id} project={selected} nav={nav} onClose={()=>setMenuId(undefined)}/>}
   </Frame>;
 }
 
 export function Archive({nav}:{nav:Nav}){
   const data=useData(),{unit}=useDesign();
+  const [menuId,setMenuId]=useState<string>();
+  const selected=data.projects.find(p=>p.id===menuId);
   const [search,setSearch]=useState(false),[value,setValue]=useState('');
   const projects=useMemo(()=>data.projects.filter(p=>p.archivedAt!==null&&p.name.toLocaleLowerCase('tr').includes(value.trim().toLocaleLowerCase('tr')))
     .sort((a,b)=>b.archivedAt!-a.archivedAt!),[data.projects,value]);
@@ -99,7 +105,7 @@ export function Archive({nav}:{nav:Nav}){
           const count=photos.length+demoGallery(item.id).length;
           const cover=photos[0]?{uri:mediaSource(photos[0])}:demoCover(item.id);
           return <View style={{height:unit(132)}}>
-            <Hit x={24} y={0} w={352} h={115} label={item.name} action={()=>nav.open('archive-project',{id:item.id})}>
+            <Hit x={24} y={0} w={352} h={115} label={item.name} action={()=>nav.open('archive-project',{id:item.id})} onLongPress={()=>setMenuId(item.id)}>
               <Box x={0} y={0} w={73} h={100} r={8} fill="#252B28" stroke={C.line}/>
               {cover?<At x={0} y={0} w={73} h={100} style={{borderRadius:unit(8),overflow:'hidden'}}>
                 <Image source={cover} contentFit="cover" style={{width:'100%',height:'100%'}}/>
@@ -119,5 +125,6 @@ export function Archive({nav}:{nav:Nav}){
           </View>;
         }} ListEmptyComponent={<View style={{height:unit(70)}}><T y={28} w={352} col={C.dim}>Arşivde proje yok.</T></View>}/>
     </View>
+    {selected&&<ProjectMenu key={selected.id} project={selected} nav={nav} onClose={()=>setMenuId(undefined)}/>}
   </Frame>;
 }
